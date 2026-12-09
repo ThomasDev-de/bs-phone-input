@@ -1658,331 +1658,292 @@
     ];
 
     const wrapperClass = 'js-bs-phone-input';
-    const helperInputClass = 'js-temp-input'
+    const helperInputClass = 'js-temp-input';
+    const lib = window.libphonenumber;
+    const countryNames = {
+        AC: 'Ascension Island',
+        AX: 'Åland Islands',
+        BL: 'Saint Barthélemy',
+        BQ: 'Caribbean Netherlands',
+        CW: 'Curaçao',
+        CY: 'Cyprus',
+        GG: 'Guernsey',
+        IM: 'Isle of Man',
+        JE: 'Jersey',
+        ME: 'Montenegro',
+        MF: 'Saint Martin',
+        RS: 'Serbia',
+        SS: 'South Sudan',
+        SX: 'Sint Maarten',
+        TA: 'Tristan da Cunha',
+        XK: 'Kosovo'
+    };
+    countries.forEach(country => { countryNames[normalizeCountry(country.isoCode)] = country.country; });
     let generatedInputId = 0;
 
+    function normalizeCountry(country) {
+        const code = typeof country === 'string' ? country.trim().toUpperCase() : '';
+        return code === 'UK' ? 'GB' : code;
+    }
+
     function getSelectedCountry($input) {
-        return $input.closest('.' + wrapperClass).find('.dropdown-item[data-selected="Y"]').data('isoCode');
+        return $input.closest('.' + wrapperClass).find('.dropdown-item[data-selected="Y"]');
     }
 
     function parsePhone(value, country) {
-        const lib = window.libphonenumber;
-        if (!lib || !value) return null;
-        try {
-            const phone = lib.parsePhoneNumberFromString(value, country);
-            return phone && phone.isValid() ? phone : null;
-        } catch (e) {
-            return null;
-        }
+        if (!value) return null;
+        const phone = lib.parsePhoneNumberFromString(value.trim(), { defaultCountry: country, extract: false });
+        return phone && !phone.ext && phone.isValid() ? phone : null;
     }
 
     $.bsPhone = {
-        setDefaults: function (options = null) {
-            this.DEFAULTS = $.extend({}, this.DEFAULTS, options || {});
-        }, getDefaults: function () {
-            const defCopy = this.DEFAULTS;
-            return defCopy;
-        }, DEFAULTS: {
+        setDefaults(options) {
+            this.DEFAULTS = $.extend({}, this.DEFAULTS, options);
+        },
+        getDefaults() {
+            return this.DEFAULTS;
+        },
+        DEFAULTS: {
             default: 'de',
             limitedCountries: [],
             inputGroupClasses: 'mb-3',
             dropDownClasses: 'btn btn-outline-secondary',
             dropDownMaxHeight: '50vh',
             inputClasses: 'border-secondary rounded-end',
-            showFlags: true,
-            formatValue(phoneCode, value = '') {
-                return value;
-            },
-            formatView(phoneCode, value = '') {
-                if (value.startsWith('+' + phoneCode)) {
-                    value = value.replace('+' + phoneCode, '');
-                }
-                return value;
-            }
+            showFlags: true
         }
     };
 
-    function setDropDownSelected($input) {
-        // console.log($input.attr('id'));
-        const settings = $input.data('options');
-        const inputGroup = $input.closest('.' + wrapperClass);
-        let selected = inputGroup.find('.dropdown-item[data-selected="Y"]');
-        const html = selected.html();
-        inputGroup.find('.dropdown-toggle').html(html).attr('aria-label', selected.attr('aria-label'));
+    function selectCountry($input, item) {
+        getSelectedCountry($input).attr('data-selected', 'N').removeAttr('aria-current');
+        item.attr({ 'data-selected': 'Y', 'aria-current': 'true' });
+        $input.closest('.' + wrapperClass).find('.dropdown-toggle')
+            .empty().append(item.contents().clone()).attr('aria-label', item.attr('aria-label'));
     }
 
     function buildInputGroup($input, settings) {
-        if ($input.closest('.' + wrapperClass).length) {
-            return $input.closest('.' + wrapperClass);
-        }
-
-        const floating = $input.parent('.form-floating');
+        const dropdown = (window.bootstrap && window.bootstrap.Dropdown) ||
+            ($.fn.dropdown && $.fn.dropdown.Constructor);
+        const bootstrap4 = dropdown && String(dropdown.VERSION).startsWith('4.');
+        const floating = bootstrap4 ? $() : $input.parent('.form-floating');
+        const labels = Array.from($input[0].labels || []);
+        const wrappingLabel = $input.closest('label');
+        const anchor = floating.length ? floating : wrappingLabel.length ? wrappingLabel : $input;
         const inputGroup = $('<div>', {
             class: 'input-group ' + wrapperClass + ' ' + settings.inputGroupClasses
-        }).insertAfter(floating.length ? floating : $input);
-
-        const dropDownButton = $('<button>', {
+        }).insertAfter(anchor);
+        const dropdownParent = bootstrap4 ? $('<div>', { class: 'input-group-prepend' }).appendTo(inputGroup) : inputGroup;
+        const toggleAttribute = bootstrap4 ? 'data-toggle' : 'data-bs-toggle';
+        const locked = $input.prop('disabled') || $input.prop('readOnly');
+        $('<button>', {
             class: 'dropdown-toggle ' + settings.dropDownClasses,
             type: 'button',
-            'data-bs-toggle': 'dropdown',
-            'aria-expanded': false,
-            text: ''
-        }).appendTo(inputGroup);
+            'aria-expanded': 'false',
+            [toggleAttribute]: 'dropdown'
+        }).prop('disabled', locked).appendTo(dropdownParent);
 
-        const dropDownMenu = $('<div>', {
-            class: 'dropdown-menu py-0',
-        }).appendTo(inputGroup);
-
+        const dropDownMenu = $('<div>', { class: 'dropdown-menu py-0' }).appendTo(dropdownParent);
         const dropDownHeader = $('<div>', {
-            class: 'dropdown-header sticky-top  z-1 p-2 border-bottom',
-            html: '<input type="search" class="form-control form-control-sm">'
+            class: 'dropdown-header p-2 border-bottom'
         }).appendTo(dropDownMenu);
-
+        const search = $('<input>', {
+            type: 'search',
+            class: 'form-control form-control-sm',
+            'aria-label': 'Search countries'
+        }).appendTo(dropDownHeader);
         const menuContainer = $('<div>', {
-            class: 'dropdown-body overflow-y-auto', css: {
-                maxHeight: settings.dropDownMaxHeight
-            }
+            class: 'dropdown-body',
+            css: { maxHeight: settings.dropDownMaxHeight, overflowY: 'auto' }
         }).appendTo(dropDownMenu);
 
-        const allCountries = !settings.limitedCountries.length;
-        countries.forEach(el => {
-            if (!allCountries && !settings.limitedCountries.includes(el.isoCode.toLowerCase())) {
-                return false;
-            }
-            const activeClass = settings.default.toUpperCase() === el.isoCode.toUpperCase() ? 'Y' : 'N';
-            // console.log(el)
-            const a = $('<button>', {
-                class: 'dropdown-item d-flex align-items-center',
+        const allowed = Array.isArray(settings.limitedCountries) ? settings.limitedCountries.map(normalizeCountry) : [];
+        const supported = lib.getCountries().sort();
+        const filtered = supported.filter(code => allowed.includes(code));
+        const entries = filtered.length ? filtered : supported;
+        const defaultCountry = normalizeCountry(settings.default);
+        let selectedItem;
+
+        entries.forEach(code => {
+            const name = countryNames[code] || code;
+            const callingCode = lib.getCountryCallingCode(code);
+            const item = $('<button>', {
+                class: 'dropdown-item',
                 type: 'button',
-                html: `<span class="bs-phone-country-code">${el.isoCode}</span> <span class="ms-1">+(${el.phoneCode})</span>`,
-                'data-iso-code': el.isoCode,
-                'data-selected': activeClass,
-                'data-phone-code': el.phoneCode,
-                'data-bs-toggle': 'tooltip',
-                'data-bs-placement': "end",
-                title: el.country
+                'data-iso-code': code,
+                'data-phone-code': callingCode,
+                'aria-label': `${name} (+${callingCode})`,
+                title: name
             }).appendTo(menuContainer);
 
-            a.attr('aria-label', `${el.country} (+${el.phoneCode})`);
             if (settings.showFlags) {
                 $('<img>', {
-                    class: 'bs-phone-flag me-2',
-                    src: `https://flagcdn.com/20x15/${el.isoCode.toLowerCase()}.png`,
-                    srcset: `https://flagcdn.com/40x30/${el.isoCode.toLowerCase()}.png 2x`,
+                    class: 'bs-phone-flag ' + (bootstrap4 ? 'mr-2' : 'me-2'),
                     width: 20,
                     height: 15,
                     alt: '',
-                    'aria-hidden': 'true',
-                    loading: 'lazy'
-                }).prependTo(a).on('error', function () {
+                    loading: 'lazy',
+                    referrerpolicy: 'no-referrer'
+                }).on('error', function () {
                     $(this).remove();
-                });
+                }).attr({
+                    srcset: `https://flagcdn.com/40x30/${code.toLowerCase()}.png 2x`,
+                    src: `https://flagcdn.com/20x15/${code.toLowerCase()}.png`
+                }).appendTo(item);
             }
 
+            $('<span>', { class: 'bs-phone-country-code', text: code }).appendTo(item);
+            item.append(document.createTextNode(` +(${callingCode})`));
+            if (code === defaultCountry) selectedItem = item;
         });
 
-
+        const inputClasses = String(settings.inputClasses).split(/\s+/).map(className => {
+            if (!bootstrap4) return className;
+            return className.replace(/^rounded-(start|end)(?=-|$)/, (_, side) => side === 'start' ? 'rounded-left' : 'rounded-right');
+        }).join(' ');
         const tmpInput = $('<input>', {
-            type: 'tel', class: 'form-control ' + helperInputClass + ' ' + settings.inputClasses,
+            type: 'tel',
+            class: 'form-control ' + helperInputClass + ' ' + inputClasses,
             autocomplete: 'tel'
+        }).prop({ required: $input.prop('required'), disabled: $input.prop('disabled'), readOnly: $input.prop('readOnly') });
+
+        [
+            'aria-describedby', 'aria-errormessage', 'aria-label', 'aria-labelledby', 'autocomplete',
+            'dir', 'form', 'inputmode', 'maxlength', 'minlength', 'pattern', 'placeholder', 'tabindex', 'title'
+        ].forEach(name => {
+            const value = $input.attr(name);
+            if (value !== undefined) tmpInput.attr(name, value);
         });
+
+        const originalId = $input.attr('id');
+        let visibleId = originalId && originalId + '-visible';
+        while (!visibleId || document.getElementById(visibleId)) {
+            visibleId = 'bs-phone-visible-' + ++generatedInputId;
+        }
+        tmpInput.attr('id', visibleId);
+        labels.forEach(label => { label.htmlFor = visibleId; });
 
         if (floating.length) {
             const label = floating.children('label').first();
-            const visibleId = ($input.attr('id') || `bs-phone-visible-${++generatedInputId}`) + '-visible';
-            tmpInput.attr({ id: visibleId, placeholder: ' ' }).addClass('rounded-start-0 flex-grow-1');
+            tmpInput.attr('placeholder', tmpInput.attr('placeholder') || ' ').addClass('rounded-start-0');
             $input.removeClass('form-control');
             inputGroup.append(floating);
-            floating.addClass('flex-grow-1').css('min-width', 0);
-            if (label.length) {
-                label.attr('for', visibleId);
-                tmpInput.insertBefore(label);
-            } else {
-                floating.append(tmpInput);
-            }
+            floating.addClass('flex-grow-1').css('min-width', 0).prepend(tmpInput);
+            label.attr('for', visibleId);
         } else {
             tmpInput.appendTo(inputGroup);
         }
 
-        if ($input.is('[required]')) tmpInput.prop('required', true);
-
-
-        $input.attr('type', 'hidden');
-        $input.appendTo(inputGroup);
-
-        setDropDownSelected($input)
-        return inputGroup;
+        $input.attr('type', 'hidden').appendTo(inputGroup);
+        selectCountry($input, selectedItem || menuContainer.children().first());
+        dropdownParent.on('shown.bs.dropdown', () => search.val('').trigger('input').trigger('focus'));
+        return tmpInput;
     }
 
-    function cleanValue($input) {
-        const wrapper = $input.closest('.' + wrapperClass);
-        const helperInput = wrapper.find('.' + helperInputClass);
-        const raw = helperInput.val() || '';
-        const phone = parsePhone(raw, getSelectedCountry($input));
-        $input.val(phone ? phone.number : '');
+    function cleanValue($input, helperInput, phone) {
+        const raw = helperInput.val();
+        const value = phone ? phone.number : '';
+        const invalid = !!raw && !phone;
+        $input.val(value);
         helperInput.toggleClass('is-valid', !!phone)
-            .toggleClass('is-invalid', !!raw && !phone);
-        helperInput.attr('aria-invalid', raw && !phone ? 'true' : 'false');
-        helperInput[0].setCustomValidity(raw && !phone ? 'Bitte gib eine gültige Telefonnummer ein.' : '');
-        $input.trigger('bsPhone:validityChange', [!!phone, phone ? phone.number : '']);
-
+            .toggleClass('is-invalid', invalid)
+            .attr('aria-invalid', String(invalid));
+        helperInput[0].setCustomValidity(invalid ? 'Bitte gib eine gültige Telefonnummer ein.' : '');
+        $input.trigger('bsPhone:validityChange', [!!phone, value]);
     }
 
+    function updateNumber($input, helperInput, format = false) {
+        const selected = getSelectedCountry($input);
+        const country = selected.data('isoCode');
+        const phone = parsePhone(helperInput.val(), country);
+        if (format && phone) {
+            const wrapper = $input.closest('.' + wrapperClass);
+            const countryItem = wrapper.find('.dropdown-item').filter(function () {
+                return $(this).data('isoCode') === phone.country;
+            });
+            if (countryItem.length && country !== phone.country) selectCountry($input, countryItem);
+            helperInput.val(countryItem.length ? phone.formatNational() : phone.formatInternational());
+        }
+        cleanValue($input, helperInput, phone);
+    }
 
-    /**
-     *
-     * @param {null|string|object}optionsOrMethod
-     * @return {*|jQuery|HTMLElement}
-     */
     $.fn.bsPhone = function (optionsOrMethod = null, param) {
+        const getter = optionsOrMethod === 'isValid' || (optionsOrMethod === 'val' && param === undefined);
 
-        if ($(this).length > 1) {
-            return $(this).each(function (i, e) {
-                return $(e).bsPhone(optionsOrMethod, param);
-            })
+        const inputs = this.filter('input').each(function () {
+            const input = $(this);
+            if (input.data('initBsPhone')) return;
+
+            const valueBefore = input.val();
+            const settings = $.extend({}, $.bsPhone.getDefaults());
+            Object.keys(settings).forEach(key => {
+                const value = input.data(key);
+                if (value !== undefined) settings[key] = value;
+            });
+            if (optionsOrMethod && typeof optionsOrMethod === 'object') $.extend(settings, optionsOrMethod);
+
+            const helperInput = buildInputGroup(input, settings);
+            input.data('initBsPhone', true);
+            events(input, helperInput);
+            helperInput.val(valueBefore);
+            updateNumber(input, helperInput, true);
+            const initialCountry = getSelectedCountry(input);
+            helperInput[0].defaultValue = helperInput.val();
+
+            $(helperInput[0].form).on('reset', event => {
+                setTimeout(() => {
+                    if (event.isDefaultPrevented()) return;
+                    selectCountry(input, initialCountry);
+                    updateNumber(input, helperInput);
+                }, 0);
+            });
+        });
+
+        if (getter) {
+            const input = inputs.first();
+            if (optionsOrMethod === 'val') return input.val();
+            return !!parsePhone(input.val(), getSelectedCountry(input).data('isoCode'));
         }
-        let callMethod = false;
-        let optionsSet = false;
-
-        switch (typeof optionsOrMethod) {
-            case 'string': {
-                callMethod = true;
-            }
-                break;
-            case 'object': {
-                optionsSet = true;
-                break;
-            }
+        if (optionsOrMethod === 'val') {
+            inputs.each(function () {
+                const input = $(this);
+                const helperInput = input.closest('.' + wrapperClass).find('.' + helperInputClass);
+                helperInput.val(param == null ? '' : String(param));
+                updateNumber(input, helperInput, true);
+            });
         }
-        const debug = true;
-        const input = $(this);
+        return this;
+    };
 
-
-        function init() {
-            if (!input.data('initBsPhone')) {
-                const valueBefore = (input.attr('value') && input.attr('value') !== '') ? input.attr('value') : false;
-                let setup;
-                if (!optionsSet) {
-                    setup = $.extend({}, $.bsPhone.getDefaults(), input.data());
-                } else {
-                    setup = $.extend({}, $.bsPhone.getDefaults(), input.data(), optionsOrMethod || {});
-                }
-                input.data('options', setup);
-                const wrapper = buildInputGroup(input, setup);
-
-                events(input);
-                setDropDownSelected(input);
-
-                input.data('initBsPhone', true);
-
-                if (valueBefore !== false) {
-                    setVal(input, valueBefore);
-                }
-            }
-        }
-
-        init();
-
-        if (callMethod) {
-            switch (optionsOrMethod) {
-                case 'val':
-                    if (!param && param !== null) {
-                        return input.val();
-                    } else {
-                        setVal(input, param);
-
-                    }
-                    break;
-                case 'isValid':
-                    return !!parsePhone(input.val(), getSelectedCountry(input));
-            }
-        } else {
-            return input;
-        }
-
-
-    }
-
-    function setVal($input, value) {
-        const wrapper = $input.closest('.' + wrapperClass);
-        const helperInput = wrapper.find('.' + helperInputClass);
-        value = value == null ? '' : String(value);
-        if (value.startsWith('+')) {
-            const lib = window.libphonenumber;
-            let phone;
-            try { phone = lib && lib.parsePhoneNumberFromString(value); } catch (e) { phone = null; }
-            if (phone && phone.country) {
-                const countryItem = wrapper.find('.dropdown-item[data-iso-code="' + phone.country + '"]');
-                if (countryItem.length) {
-                    wrapper.find('.dropdown-item[data-selected="Y"]').attr('data-selected', 'N');
-                    countryItem.attr('data-selected', 'Y');
-                }
-                value = phone.formatNational();
-            }
-        }
-        helperInput.val(value);
-        setDropDownSelected($input)
-        cleanValue($input);
-    }
-
-    function events($input) {
+    function events($input, helperInput) {
         const wrapper = $input.closest('.' + wrapperClass);
 
-        wrapper
-            .on('shown.bs.dropdown', '.dropdown-toggle', function () {
-                wrapper.find('[type="search"]').val('').trigger('keyup').focus();
-            })
-            .on('click', '.dropdown-item', function (e) {
-                e.preventDefault();
-                wrapper.find('.dropdown-item[data-selected="Y"]').attr('data-selected', 'N');
-                $(this).attr('data-selected', 'Y');
-                setDropDownSelected($input);
-                cleanValue($input);
-                wrapper.find('.' + helperInputClass).trigger('focus');
-            })
-            .on('keyup input', '[type="search"]', function () {
-                const searchPattern = $(this).val().trim();
-                const searchElements = wrapper.find('[data-iso-code]');
-                if (searchPattern !== '') {
-                    searchElements.each(function (index, value) {
+        wrapper.on('click', '.dropdown-item', function () {
+            selectCountry($input, $(this));
+            updateNumber($input, helperInput);
+            helperInput.trigger('focus');
+        }).on('input', 'input[type="search"]', function () {
+            const query = $(this).val().trim().toUpperCase();
+            wrapper.find('.dropdown-item').each(function () {
+                const item = $(this);
+                const callingCode = String(item.data('phoneCode'));
+                const matches = item.attr('title').toUpperCase().includes(query) ||
+                    item.data('isoCode').includes(normalizeCountry(query)) || callingCode.startsWith(query) ||
+                    ('+' + callingCode).startsWith(query);
+                item.toggleClass('d-none', !matches);
+            });
+        }).on('keydown', 'input[type="search"]', function (event) {
+            if (event.key === 'Enter' || event.key === 'ArrowDown') event.preventDefault();
+            if (event.key === 'ArrowDown') wrapper.find('.dropdown-item:not(.d-none)').first().trigger('focus');
+        });
 
-                        let currentPhoneCode = $(value).data('phoneCode') + '';
-                        let currentName = $(value).data('isoCode');
-                        let currentCountry = $(value).attr('title');
-                        if (currentName.toUpperCase().indexOf(searchPattern.toUpperCase()) > -1 || currentCountry.toUpperCase().indexOf(searchPattern.toUpperCase()) > -1 || currentPhoneCode.startsWith(searchPattern) || ('+' + currentPhoneCode).startsWith(searchPattern)) {
-                            $(value).removeClass('d-none');
-                        } else {
-                            $(value).addClass('d-none');
-                        }
-                    });
-                } else {
-                    searchElements.removeClass('d-none');
-                }
-            })
-            .on('keydown', '[type="search"]', function (e) {
-                if (e.key === 'Enter') e.preventDefault();
-            })
-            .on('input', '.' + helperInputClass, function () {
-                const value = $(this).val();
-                const normalized = value.replace(/[^\d+]/g, '').replace(/(?!^)\+/g, '');
-                if (value !== normalized) $(this).val(normalized);
-                cleanValue($input);
-            })
-            .on('blur', '.' + helperInputClass, function () {
-                const phone = parsePhone($(this).val(), getSelectedCountry($input));
-                if (phone) $(this).val(phone.formatNational());
-            })
+        helperInput.on('input change', () => updateNumber($input, helperInput))
+            .on('blur', () => updateNumber($input, helperInput, true));
     }
 
-    function sortIsoCodes(a, b) {
-        if (a.isoCode < b.isoCode) {
-            return -1;
-        }
-        if (a.isoCode > b.isoCode) {
-            return 1;
-        }
-        return 0;
+    function initialize() {
+        $('input[data-bs-toggle="phone"], input[data-toggle="phone"]').bsPhone();
     }
 
-    $('[data-bs-toggle="phone"]').bsPhone();
-}(jQuery))
+    initialize();
+    if (document.readyState === 'loading') $(initialize);
+}(jQuery));

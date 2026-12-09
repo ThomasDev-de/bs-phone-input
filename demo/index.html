@@ -62,7 +62,7 @@
             </div>
 
             <div class="phone-row py-4">
-                <label class="form-label fw-medium" for="phone_1">Germany <span class="text-secondary fw-normal">· try a local or international number</span></label>
+                <label class="form-label fw-medium" for="input_1">Germany <span class="text-secondary fw-normal">· try a local or international number</span></label>
                 <input type="tel" class="form-control" id="input_1" data-bs-toggle="phone" data-default="de" placeholder="e.g. 030 123456" autocomplete="tel">
                 <div class="d-flex flex-wrap align-items-center gap-2 mt-3">
                     <span class="badge rounded-pill status-pill text-bg-secondary" id="status_1" aria-live="polite">Enter a number</span>
@@ -72,7 +72,7 @@
             </div>
 
             <div class="phone-row py-4">
-                <label class="form-label fw-medium" for="phone_2">Valid example <span class="text-secondary fw-normal">· Berlin landline</span></label>
+                <label class="form-label fw-medium" for="input_2">Valid example <span class="text-secondary fw-normal">· Berlin landline</span></label>
                 <input type="tel" class="form-control" value="+4930123456" id="input_2" data-bs-toggle="phone" autocomplete="tel">
                 <div class="d-flex flex-wrap align-items-center gap-2 mt-3">
                     <span class="badge rounded-pill status-pill text-bg-secondary" id="status_2" aria-live="polite">Checking…</span>
@@ -82,7 +82,7 @@
             </div>
 
             <div class="phone-row pt-4">
-                <label class="form-label fw-medium" for="phone_3">Austria <span class="text-secondary fw-normal">· try a local or international number</span></label>
+                <label class="form-label fw-medium" for="input_3">Austria <span class="text-secondary fw-normal">· try a local or international number</span></label>
                 <input type="tel" class="form-control" id="input_3" data-bs-toggle="phone" data-default="at" placeholder="e.g. 01 234567" autocomplete="tel">
                 <div class="d-flex flex-wrap align-items-center gap-2 mt-3">
                     <span class="badge rounded-pill status-pill text-bg-secondary" id="status_3" aria-live="polite">Enter a number</span>
@@ -92,7 +92,7 @@
             </div>
 
             <div class="phone-row py-4">
-                <label class="form-label fw-medium" for="phone_4">Small input <span class="text-secondary fw-normal">· form-control-sm</span></label>
+                <label class="form-label fw-medium" for="input_4">Small input <span class="text-secondary fw-normal">· form-control-sm</span></label>
                 <input type="tel" class="form-control" id="input_4" data-bs-toggle="phone" data-default="de" data-input-group-classes="mb-3 input-group-sm" data-input-classes="border-secondary rounded-end form-control-sm" placeholder="Small size example" autocomplete="tel">
                 <div class="d-flex flex-wrap align-items-center gap-2 mt-3">
                     <span class="badge rounded-pill status-pill text-bg-secondary" id="status_4" aria-live="polite">Enter a number</span>
@@ -102,7 +102,7 @@
             </div>
 
             <div class="phone-row pt-4">
-                <label class="form-label fw-medium" for="phone_5">Large input <span class="text-secondary fw-normal">· form-control-lg</span></label>
+                <label class="form-label fw-medium" for="input_5">Large input <span class="text-secondary fw-normal">· form-control-lg</span></label>
                 <input type="tel" class="form-control" id="input_5" data-bs-toggle="phone" data-default="de" data-input-group-classes="mb-3 input-group-lg" data-input-classes="border-secondary rounded-end form-control-lg" placeholder="Large size example" autocomplete="tel">
                 <div class="d-flex flex-wrap align-items-center gap-2 mt-3">
                     <span class="badge rounded-pill status-pill text-bg-secondary" id="status_5" aria-live="polite">Enter a number</span>
@@ -142,7 +142,7 @@
 
             <div class="row g-4 align-items-end">
                 <div class="col-lg-7">
-                    <label class="form-label fw-medium" for="phone_7">Programmatic value</label>
+                    <label class="form-label fw-medium" for="input_7">Programmatic value</label>
                     <input type="tel" class="form-control" id="input_7" data-bs-toggle="phone" data-default="de" placeholder="Set a value with the buttons" autocomplete="tel">
                     <div class="d-flex flex-wrap align-items-center gap-2 mt-3">
                         <span class="badge rounded-pill status-pill text-bg-secondary" id="status_7" aria-live="polite">Enter a number</span>
@@ -179,9 +179,6 @@
         const input = $(this);
         const id = input.attr('id').replace('input_', '');
         const visible = input.closest('.js-bs-phone-input').find('.js-temp-input');
-        const floatingLabel = input.closest('.js-bs-phone-input').find('.form-floating > label');
-        visible.attr('id', 'phone_' + id);
-        if (floatingLabel.length) floatingLabel.attr('for', 'phone_' + id);
 
         function render(isValid, e164) {
             const status = $('#status_' + id);

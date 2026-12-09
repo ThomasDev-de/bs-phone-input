@@ -11,6 +11,6 @@
   ],
   "require": {
     "components/jquery": "^3",
-    "twbs/bootstrap": "^v5"
+    "twbs/bootstrap": "~4.6.2 || ^5.0"
   }
 }
